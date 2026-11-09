@@ -12,7 +12,8 @@ DEFAULTS = _spec["x-sbs-defaults"]
 
 # Each collection's settings, with defaults filled in for anything it doesn't set.
 COLLECTIONS = {
-    name: {"homespace": DEFAULTS["homespace"], "template": None, "implemented": True, **settings}
+    name: {"name": name, "homespace": DEFAULTS["homespace"], "template": None,
+           "implemented": True, **settings}
     for name, settings in _spec["x-sbs-collections"].items()
 }
 

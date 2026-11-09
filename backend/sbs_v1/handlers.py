@@ -5,7 +5,7 @@ Header values (token, study) are read from the request here, not passed in.
 """
 from flask import request
 
-from . import request_context, synbiohub
+from . import request_context, sbol_globals, synbiohub, uploads
 from .config import COLLECTIONS, collection_name
 from .errors import ApiError
 
@@ -40,6 +40,10 @@ def _handle(method, path, **params):
         _clear_collection(ctx, collection)
         return "", 204
 
+    if (method, path) == ("POST", f"/{name}"):
+        # params (the optional JSON processing blob) is ignored for now.
+        return _upload_to_collection(ctx, collection, params.get("file")), 201, JSON
+
     # Temporary: show what was worked out from the headers. Never include ctx.token.
     return {"error": f"{method} {path} is not implemented yet",
             "study_uri": ctx.study_uri,
@@ -70,12 +74,36 @@ def _clear_collection(ctx, collection):
     The study is checked first, so a wrong X-Study-Collection is a 404 before
     anything is touched. An already-empty collection is still a success.
     """
-    if not synbiohub.study_exists(ctx):
-        raise ApiError(404, f"No study collection at {ctx.study_uri}")
+    _require_study(ctx)
 
     collection_uri = ctx.subcollection_uri(collection["import_type"])
     for item in synbiohub.list_items(ctx, collection_uri):
         synbiohub.remove_member(ctx, collection_uri, item["uri"])
+
+
+def _upload_to_collection(ctx, collection, file):
+    """POST /<collection>: add the uploaded file's objects, keeping the current members.
+
+    The study is checked before the upload is read, so a mistyped study fails
+    fast instead of as a 502 from /submit after the file has been parsed.
+    """
+    _require_study(ctx)
+
+    # Held from reading to submitting: the sub-collection is built under the
+    # homespace the read set (see sbol_globals).
+    with sbol_globals.LOCK:
+        doc = uploads.load_document(collection, file)
+        uploaded = len(doc)  # before submit, which adds the sub-collection to doc
+        synbiohub.submit(ctx, collection, doc)
+
+    return {"status": "success",
+            "message": f"Uploaded {uploaded} object(s) to /{collection['name']}"}
+
+
+def _require_study(ctx):
+    """404 unless the study collection itself exists."""
+    if not synbiohub.study_exists(ctx):
+        raise ApiError(404, f"No study collection at {ctx.study_uri}")
 
 
 def _wants_rdf():
