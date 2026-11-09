@@ -36,6 +36,10 @@ def _handle(method, path, **params):
     if (method, path) == ("GET", f"/{name}"):
         return _list_collection(ctx, collection), 200, JSON
 
+    if (method, path) == ("DELETE", f"/{name}"):
+        _clear_collection(ctx, collection)
+        return "", 204
+
     # Temporary: show what was worked out from the headers. Never include ctx.token.
     return {"error": f"{method} {path} is not implemented yet",
             "study_uri": ctx.study_uri,
@@ -58,6 +62,20 @@ def _list_collection(ctx, collection):
     if not items and not synbiohub.study_exists(ctx):
         raise ApiError(404, f"No study collection at {ctx.study_uri}")
     return items
+
+
+def _clear_collection(ctx, collection):
+    """DELETE /<collection>: unlink every member, keeping the sub-collection and the objects.
+
+    The study is checked first, so a wrong X-Study-Collection is a 404 before
+    anything is touched. An already-empty collection is still a success.
+    """
+    if not synbiohub.study_exists(ctx):
+        raise ApiError(404, f"No study collection at {ctx.study_uri}")
+
+    collection_uri = ctx.subcollection_uri(collection["import_type"])
+    for item in synbiohub.list_items(ctx, collection_uri):
+        synbiohub.remove_member(ctx, collection_uri, item["uri"])
 
 
 def _wants_rdf():

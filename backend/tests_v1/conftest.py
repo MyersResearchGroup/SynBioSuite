@@ -41,8 +41,8 @@ def ctx():
 
 
 @pytest.fixture
-def get_strains(monkeypatch):
-    """Call handle("GET", "/strains") as the generated controller would.
+def call_strains(monkeypatch):
+    """Call handle(method, "/strains") as the generated controller would.
 
     Extra keyword arguments are added as request headers. SBS_SBH_URL starts
     unset; a test may set it afterwards.
@@ -50,13 +50,23 @@ def get_strains(monkeypatch):
     monkeypatch.delenv(http.SBH_URL_ENV, raising=False)
     app = Flask(__name__)
 
-    def call(**extra_headers):
+    def call(method, **extra_headers):
         headers = {"Authorization": "Bearer test-token", "X-Study-Collection": STUDY_URI,
                    "Accept": "application/json", **extra_headers}
-        with app.test_request_context("/api/v1/strains", headers=headers):
-            return handlers.handle("GET", "/strains")
+        with app.test_request_context("/api/v1/strains", method=method, headers=headers):
+            return handlers.handle(method, "/strains")
 
     return call
+
+
+@pytest.fixture
+def get_strains(call_strains):
+    return lambda **extra_headers: call_strains("GET", **extra_headers)
+
+
+@pytest.fixture
+def delete_strains(call_strains):
+    return lambda **extra_headers: call_strains("DELETE", **extra_headers)
 
 
 @pytest.fixture
@@ -79,5 +89,26 @@ def fake_sbh(monkeypatch):
 
         monkeypatch.setattr(http, "get", fake_get)
         return requested
+
+    return install
+
+
+@pytest.fixture
+def fake_post(monkeypatch):
+    """Patch http.post to give every POST the same answer (a response or an exception).
+
+    Returns the list of (url, keyword arguments) posted, so tests can check them.
+    """
+    posted = []
+
+    def install(answer=None):
+        def post(url, **kwargs):
+            posted.append((url, kwargs))
+            if isinstance(answer, Exception):
+                raise answer
+            return answer or FakeResponse(200)
+
+        monkeypatch.setattr(http, "post", post)
+        return posted
 
     return install

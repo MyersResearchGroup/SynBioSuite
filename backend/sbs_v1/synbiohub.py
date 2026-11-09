@@ -1,6 +1,6 @@
-"""Reading a study's collections from SynBioHub.
+"""Reading and emptying a study's collections on SynBioHub.
 
-Every call goes through http.get, so the public-address guard applies, and
+Every call goes through http.get/post, so the public-address guard applies, and
 every failure leaves here as an ApiError with the status the caller should see.
 """
 import re
@@ -85,10 +85,41 @@ def study_exists(ctx):
         return True
 
 
+def remove_member(ctx, collection_uri, member_uri):
+    """Unlink one member from a collection, leaving the object itself in place.
+
+    removeMembership only drops the sbol:member link, so a cleared collection
+    can be refilled by submitting again and nobody's SBOL objects are lost.
+    """
+    # NEVER call <uri>/remove here: that deletes the object itself and every
+    # reference to it, in this study and any other that uses it.
+    endpoint = http.rebase_uri(ctx.sbh_url, collection_uri) + "/removeMembership"
+    response = _post(ctx, endpoint, accept="text/plain", data={"member": member_uri})
+    if response.status_code == 403:
+        # The spec's Forbidden: the token is fine but may not change this collection.
+        raise ApiError(403, f"SynBioHub did not allow removing members from {collection_uri}")
+    if not response.ok:
+        raise _refused(f"Removing {member_uri} failed", response)
+
+
 def _get(ctx, url, accept):
     """http.get with the caller's token, turning transport failures into ApiErrors."""
+    return _send(ctx, http.get, url, headers=_headers(ctx, accept))
+
+
+def _post(ctx, url, accept, data):
+    """http.post of form data with the caller's token; failures mapped as in _get."""
+    return _send(ctx, http.post, url, headers=_headers(ctx, accept), data=data)
+
+
+def _headers(ctx, accept):
+    return {"Accept": accept, "X-authorization": ctx.token}
+
+
+def _send(ctx, send, url, **kwargs):
+    """One request, with every transport failure turned into the status the caller should see."""
     try:
-        return http.get(url, headers={"Accept": accept, "X-authorization": ctx.token})
+        return send(url, **kwargs)
     except http.BlockedDestinationError as error:
         raise ApiError(400, str(error))  # the caller's URL is at fault, not SynBioHub
     except requests.Timeout:
