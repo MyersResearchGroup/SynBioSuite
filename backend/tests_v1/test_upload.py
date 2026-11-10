@@ -15,7 +15,7 @@ import sbol2
 from flask import Flask
 from werkzeug.datastructures import FileStorage
 
-from conftest import STUDY_URI, FakeResponse, sparql_answer
+from conftest import PUBLIC_GRAPH, STUDY_URI, USERGRAPH, FakeResponse, sparql_answer
 from sbs_v1 import handlers, http, sbol_globals, synbiohub, uploads
 
 FIXTURE = Path(__file__).parent / "fixtures" / "two_parts.xml"
@@ -87,6 +87,28 @@ def test_success_submits_once_and_keeps_the_current_members(upload, study, fake_
     assert submission["timeout"] == (5, 120)
     subcollection = "https://synbiosuite.org/Strains/1"
     assert members_of(submission["doc"], subcollection) == {EXISTING} | NEW_OBJECTS
+
+
+def test_members_with_no_displayid_or_one_only_in_the_public_graph_are_kept(
+        upload, sbh_graphs, fake_submit):
+    no_id = "https://sbh.example.org/user/alice/study1/no_id/1"
+    public = "https://sbh.example.org/public/igem/BBa_B0034/1"  # a linked public object
+    sbh_graphs(links=[EXISTING, no_id, public],
+               display_ids={USERGRAPH: {EXISTING: "old_strain"}, PUBLIC_GRAPH: {public: "BBa_B0034"}})
+    posted = fake_submit()
+
+    assert upload("strains")[1] == 201
+    members = members_of(posted[0]["doc"], "https://synbiosuite.org/Strains/1")
+    assert members == {EXISTING, no_id, public} | NEW_OBJECTS
+
+
+@pytest.mark.parametrize("error", [requests.ReadTimeout("slow"), requests.ConnectTimeout("slow")])
+def test_member_query_timeout_is_not_sent(upload, fake_sbh, fake_submit, error):
+    fake_sbh({"/metadata": STUDY_FOUND, "/sparql?": error})
+    posted = fake_submit()
+
+    assert upload("strains")[:2] == ({"error": synbiohub.SUBMIT_NOT_SENT}, 504)
+    assert posted == []
 
 
 def test_objects_already_on_synbiohub_are_not_listed_again(upload, study, fake_submit):

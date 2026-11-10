@@ -35,10 +35,12 @@ SUBMIT_NOT_SENT = (
 )
 
 # sbol:type and sbol:role are multi-valued, so one member can produce several
-# rows; list_items() collapses them back into one entry per object.
+# rows; list_items() collapses them back into one entry per object. The public
+# graph is read too: a linked public object's membership triple is in the user
+# graph, but its displayId and other properties are in the public one.
 _ITEM_QUERY = """PREFIX sbol: <http://sbols.org/v2#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
-SELECT ?s ?id ?name ?description ?type ?role FROM <%s> WHERE {
+SELECT ?s ?id ?name ?description ?type ?role FROM <%s> FROM <%s> WHERE {
   <%s> sbol:member ?s .
   ?s sbol:displayId ?id .
   OPTIONAL { ?s dcterms:title ?name }
@@ -55,20 +57,19 @@ ANSWER_CHARS_IN_ERRORS = 200
 _UNSAFE_IRI_CHARS = re.compile(r'[<>"{}|\\^`\s]')
 
 
+# Only the membership links, from the user graph where they live. Nothing else
+# is required of a member, so none is missed: not one without a displayId, and
+# not a public object whose properties are all in the public graph.
+_MEMBER_QUERY = """PREFIX sbol: <http://sbols.org/v2#>
+SELECT DISTINCT ?s FROM <%s> WHERE { <%s> sbol:member ?s . }"""
+
+
 def list_items(ctx, collection_uri):
     """Every member of a collection, shaped as the spec's Item schema."""
-    query = _ITEM_QUERY % (_iri(ctx.usergraph), _iri(collection_uri))
-    response = _get(ctx, f"{ctx.sbh_url}/sparql?{urlencode({'query': query})}",
-                    accept="application/json")
-    if not response.ok:
-        raise _refused("SynBioHub sparql query failed", response)
-    try:
-        result = response.json()
-    except ValueError:
-        raise ApiError(502, "SynBioHub answered the sparql query with something other than JSON")
-
+    query = _ITEM_QUERY % (_iri(ctx.usergraph), _iri(f"{ctx.sbh_prefix}/public"),
+                           _iri(collection_uri))
     items = {}
-    for binding in result.get("results", {}).get("bindings", []):
+    for binding in _sparql_rows(ctx, query):
         uri = binding["s"]["value"]
         item = items.setdefault(uri, {
             "uri": uri,
@@ -84,6 +85,25 @@ def list_items(ctx, collection_uri):
                 item[field].append(value)
 
     return list(items.values())
+
+
+def members(ctx, collection_uri):
+    """The URI of every member of a collection, whatever else is known about it."""
+    query = _MEMBER_QUERY % (_iri(ctx.usergraph), _iri(collection_uri))
+    return [binding["s"]["value"] for binding in _sparql_rows(ctx, query)]
+
+
+def _sparql_rows(ctx, query):
+    """The result rows of one SPARQL query, with failures mapped as in _send."""
+    response = _get(ctx, f"{ctx.sbh_url}/sparql?{urlencode({'query': query})}",
+                    accept="application/json")
+    if not response.ok:
+        raise _refused("SynBioHub sparql query failed", response)
+    try:
+        result = response.json()
+    except ValueError:
+        raise ApiError(502, "SynBioHub answered the sparql query with something other than JSON")
+    return result.get("results", {}).get("bindings", [])
 
 
 def study_exists(ctx):
@@ -135,11 +155,17 @@ def submit(ctx, collection, doc):
     """
     subcollection_uri = ctx.subcollection_uri(collection["import_type"])
     # overwrite_merge=3 replaces the sub-collection, member list included, so
-    # the members it has now are listed again; leaving them out would unlink
-    # them. Then the document's new objects: an identity already under
-    # sbh_prefix names an object SynBioHub holds, and is not listed.
-    current = [item["uri"] for item in list_items(ctx, subcollection_uri)]
-    new = [tl.identity for tl in doc if not tl.identity.startswith(ctx.sbh_prefix)]
+    # the members it has now are listed again; leaving any out would unlink
+    # it. Hence members(), not list_items(): it misses none. Then the
+    # document's new objects: an identity already under sbh_prefix names an
+    # object SynBioHub holds, and is not listed.
+    try:
+        current = members(ctx, subcollection_uri)
+    except ApiError as error:
+        if error.status == 504:  # a timeout, and /submit has not been sent yet
+            raise ApiError(504, SUBMIT_NOT_SENT) from error
+        raise
+    new =[tl.identity for tl in doc if not tl.identity.startswith(ctx.sbh_prefix)]
 
     with sbol_globals.LOCK, tempfile.TemporaryDirectory() as directory:
         subcollection = sbol2.Collection(collection["import_type"])

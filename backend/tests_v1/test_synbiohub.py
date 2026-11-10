@@ -42,6 +42,27 @@ def test_query_goes_to_the_api_host_and_names_the_graph_and_collection(ctx, fake
     assert unquote_plus(url).count(f"<{COLLECTION}>") == 1
 
 
+def test_members_asks_only_for_member_links_in_the_user_graph(ctx, fake_sbh):
+    requested = fake_sbh({"/sparql?": sparql_answer({"s": A}, {"s": B})})
+
+    assert synbiohub.members(ctx, COLLECTION) == [A, B]
+
+    query = unquote_plus(requested[0])
+    assert "FROM <https://sbh.example.org/user/alice>" in query
+    assert f"<{COLLECTION}> sbol:member ?s" in query
+    assert "/public" not in query and "displayId" not in query
+
+
+def test_item_query_reads_the_user_and_public_graphs(ctx, fake_sbh):
+    requested = fake_sbh({"/sparql?": sparql_answer()})
+
+    synbiohub.list_items(ctx, COLLECTION)
+
+    query = unquote_plus(requested[0])
+    assert "FROM <https://sbh.example.org/user/alice>" in query
+    assert "FROM <https://sbh.example.org/public>" in query
+
+
 @pytest.mark.parametrize("answer, status", [
     (FakeResponse(500, text="boom"), 502),
     (FakeResponse(200, json_body=None, text="<html>"), 502),

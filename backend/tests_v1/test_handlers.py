@@ -1,5 +1,5 @@
 """GET /<collection> through handlers.handle, inside a Flask request carrying the spec's headers."""
-from conftest import STUDY_URI, FakeResponse, sparql_answer
+from conftest import PUBLIC_GRAPH, STUDY_URI, FakeResponse, sparql_answer
 
 ITEM_URI = "https://sbh.example.org/user/alice/study1/a/1"
 
@@ -12,6 +12,16 @@ def test_items_are_returned(get_strains, fake_sbh):
     assert status == 200
     assert [item["uri"] for item in body] == [ITEM_URI]
     assert len(requested) == 1  # a populated collection never asks about the study
+
+
+def test_a_member_described_only_in_the_public_graph_is_listed(get_strains, sbh_graphs):
+    public = "https://sbh.example.org/public/igem/BBa_B0034/1"
+    sbh_graphs(links=[public], display_ids={PUBLIC_GRAPH: {public: "BBa_B0034"}})
+
+    body, status, _ = get_strains()
+
+    assert status == 200
+    assert [(item["uri"], item["displayId"]) for item in body] == [(public, "BBa_B0034")]
 
 
 def test_empty_list_and_missing_study_is_404(get_strains, fake_sbh):
