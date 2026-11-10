@@ -2,7 +2,7 @@
 import pytest
 import requests
 
-from conftest import STUDY_URI, FakeResponse, sparql_answer
+from conftest import PUBLIC_GRAPH, STUDY_URI, USERGRAPH, FakeResponse, sparql_answer
 from sbs_v1.http import BlockedDestinationError
 
 A = "https://sbh.example.org/user/alice/study1/a/1"
@@ -42,6 +42,18 @@ def test_each_member_is_unlinked_with_removeMembership(delete_strains, fake_sbh,
         (ENDPOINT, {"member": B}),
     ]
     assert all(kwargs["headers"]["X-authorization"] == "test-token" for _, kwargs in posted)
+
+
+def test_public_and_displayid_less_members_are_unlinked_too(delete_strains, sbh_graphs, fake_post):
+    public = "https://sbh.example.org/public/igem/BBa_B0034/1"
+    no_id = "https://sbh.example.org/user/alice/study1/no_id/1"
+    sbh_graphs(links=[A, public, no_id],
+               display_ids={USERGRAPH: {A: "a"}, PUBLIC_GRAPH: {public: "BBa_B0034"}})
+    posted = fake_post()
+
+    assert delete_strains() == ("", 204)
+    assert sorted(kwargs["data"]["member"] for _, kwargs in posted) == sorted([A, public, no_id])
+    assert {url for url, _ in posted} == {ENDPOINT}
 
 
 def test_no_request_ever_goes_to_remove(delete_strains, fake_sbh, fake_post):

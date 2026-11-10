@@ -49,6 +49,15 @@ def test_synbiohub_error_becomes_error_body(get_strains, fake_sbh):
     assert "test-token" not in body["error"]
 
 
+def test_an_operation_with_no_entry_is_501_with_only_an_error(call_strains, fake_sbh):
+    requested = fake_sbh({})
+
+    body, status, _ = call_strains("PUT")
+
+    assert (body, status) == ({"error": "PUT /strains is not implemented yet"}, 501)
+    assert requested == []
+
+
 def test_rdf_is_not_implemented_yet(get_strains, fake_sbh):
     requested = fake_sbh({})
 

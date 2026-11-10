@@ -2,6 +2,9 @@
 
 Every generated controller function calls handle(method, path, **params).
 Header values (token, study) are read from the request here, not passed in.
+Each implemented operation is one entry in OPERATIONS, keyed by its method and
+its spec path with the leading "/<collection>" removed; anything without an
+entry is a 501.
 """
 from flask import request
 
@@ -15,7 +18,11 @@ JSON = {"Content-Type": "application/json"}
 
 
 def handle(method, path, **params):
-    """Answer one /api/v1 operation, identified by its method and spec path."""
+    """Answer one /api/v1 operation, identified by its method and spec path.
+
+    The one place an ApiError becomes the spec's {"error": ...} body, so no
+    operation has to format its own failures.
+    """
     try:
         return _handle(method, path, **params)
     except ApiError as error:
@@ -23,6 +30,12 @@ def handle(method, path, **params):
 
 
 def _handle(method, path, **params):
+    """Route to the OPERATIONS entry for this collection path.
+
+    /status needs no collection or headers, so it is answered before either is
+    read. The study context is built before the lookup, so missing or bad
+    headers fail the same way on every collection path.
+    """
     if (method, path) == ("GET", "/status"):
         return {"status": "working", "version": VERSION}, 200, JSON
 
@@ -32,27 +45,13 @@ def _handle(method, path, **params):
         raise ApiError(501, f"/{name} is not specified yet")
 
     ctx = request_context.from_request()
-
-    if (method, path) == ("GET", f"/{name}"):
-        return _list_collection(ctx, collection), 200, JSON
-
-    if (method, path) == ("DELETE", f"/{name}"):
-        _clear_collection(ctx, collection)
-        return "", 204
-
-    if (method, path) == ("POST", f"/{name}"):
-        # params (the optional JSON processing blob) is ignored for now.
-        return _upload_to_collection(ctx, collection, params.get("file")), 201, JSON
-
-    # Temporary: show what was worked out from the headers. Never include ctx.token.
-    return {"error": f"{method} {path} is not implemented yet",
-            "study_uri": ctx.study_uri,
-            "sbh_url": ctx.sbh_url,
-            "usergraph": ctx.usergraph,
-            "subcollection": ctx.subcollection_uri(collection["import_type"])}, 501, JSON
+    operation = OPERATIONS.get((method, path[len(f"/{name}"):]))
+    if operation is None:
+        raise ApiError(501, f"{method} {path} is not implemented yet")
+    return operation(ctx, collection, **params)
 
 
-def _list_collection(ctx, collection):
+def _list_collection(ctx, collection, **params):
     """GET /<collection>: the study's sub-collection, as a list of Items.
 
     An empty list is only a 404 when the study itself is missing. That is
@@ -65,39 +64,53 @@ def _list_collection(ctx, collection):
     items = synbiohub.list_items(ctx, ctx.subcollection_uri(collection["import_type"]))
     if not items and not synbiohub.study_exists(ctx):
         raise ApiError(404, f"No study collection at {ctx.study_uri}")
-    return items
+    return items, 200, JSON
 
 
-def _clear_collection(ctx, collection):
+def _clear_collection(ctx, collection, **params):
     """DELETE /<collection>: unlink every member, keeping the sub-collection and the objects.
 
     The study is checked first, so a wrong X-Study-Collection is a 404 before
     anything is touched. An already-empty collection is still a success.
+    Members come from members(), not list_items(): list_items() skips any
+    member without a displayId, and those would be left linked.
     """
     _require_study(ctx)
 
     collection_uri = ctx.subcollection_uri(collection["import_type"])
-    for item in synbiohub.list_items(ctx, collection_uri):
-        synbiohub.remove_member(ctx, collection_uri, item["uri"])
+    for member_uri in synbiohub.members(ctx, collection_uri):
+        synbiohub.remove_member(ctx, collection_uri, member_uri)
+    return "", 204
 
 
-def _upload_to_collection(ctx, collection, file):
+def _upload_to_collection(ctx, collection, **params):
     """POST /<collection>: add the uploaded file's objects, keeping the current members.
 
     The study is checked before the upload is read, so a mistyped study fails
     fast instead of as a 502 from /submit after the file has been parsed.
+    params["params"] (the optional JSON processing blob) is ignored for now.
     """
     _require_study(ctx)
 
     # Held from reading to submitting: the sub-collection is built under the
     # homespace the read set (see sbol_globals).
     with sbol_globals.LOCK:
-        doc = uploads.load_document(collection, file)
+        doc = uploads.load_document(collection, params.get("file"))
         uploaded = len(doc)  # before submit, which adds the sub-collection to doc
         synbiohub.submit(ctx, collection, doc)
 
     return {"status": "success",
-            "message": f"Uploaded {uploaded} object(s) to /{collection['name']}"}
+            "message": f"Uploaded {uploaded} object(s) to /{collection['name']}"}, 201, JSON
+
+
+# (method, spec path without "/<collection>") -> operation(ctx, collection, **params),
+# which returns the whole (body, status[, headers]) answer.
+# Still to come: ("PUT", ""), ("GET", "/template"), ("PATCH", "/{display_id}/attachments").
+OPERATIONS = {
+    ("GET", ""): _list_collection,
+    ("POST", ""): _upload_to_collection,
+    ("DELETE", ""): _clear_collection,
+}
 
 
 def _require_study(ctx):
