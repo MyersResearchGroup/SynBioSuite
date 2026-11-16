@@ -8,7 +8,7 @@ entry is a 501.
 """
 from flask import request
 
-from . import request_context, sbol_globals, synbiohub, uploads
+from . import request_context, sbol_globals, synbiohub, templates, uploads
 from .config import COLLECTIONS, collection_name
 from .errors import ApiError
 
@@ -103,13 +103,32 @@ def _upload_to_collection(ctx, collection, **params):
             "message": f"Uploaded {uploaded} object(s) to /{collection['name']}"}, 201, JSON
 
 
+XLSM = "application/vnd.ms-excel.sheet.macroEnabled.12"
+
+
+def _download_template(ctx, collection, **params):
+    """GET /<collection>/template: the Excel template, its SBH_* sheets filled from the study.
+
+    Only templated collections have this path in the spec, so a collection
+    without one is a 404 (declared), not a 501: there is nothing to implement.
+    """
+    if not collection["template"]:
+        raise ApiError(404, f"/{collection['name']} has no Excel template")
+    _require_study(ctx)
+
+    body, filename = templates.build_template(ctx, collection["template"], collection["name"])
+    return body, 200, {"Content-Type": XLSM,
+                       "Content-Disposition": f'attachment; filename="{filename}"'}
+
+
 # (method, spec path without "/<collection>") -> operation(ctx, collection, **params),
 # which returns the whole (body, status[, headers]) answer.
-# Still to come: ("PUT", ""), ("GET", "/template"), ("PATCH", "/{display_id}/attachments").
+# Still to come: ("PUT", ""), ("PATCH", "/{display_id}/attachments").
 OPERATIONS = {
     ("GET", ""): _list_collection,
     ("POST", ""): _upload_to_collection,
     ("DELETE", ""): _clear_collection,
+    ("GET", "/template"): _download_template,
 }
 
 

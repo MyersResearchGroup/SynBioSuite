@@ -93,6 +93,30 @@ def members(ctx, collection_uri):
     return [binding["s"]["value"] for binding in _sparql_rows(ctx, query)]
 
 
+# Ported from the legacy utils.sbh_get_subCollection_uris: every object reachable
+# from the study through sbol:member*, from both graphs, with the given role/type.
+_LOOKUP_QUERY = """PREFIX sbol: <http://sbols.org/v2#>
+SELECT DISTINCT ?s ?id FROM <%s> FROM <%s> WHERE {
+  <%s> sbol:member* ?s .
+  FILTER(?s != <%s>)
+  ?s sbol:displayId ?id .
+  %s
+}"""
+
+
+def lookup(ctx, role=None, rdf_type=None):
+    """[displayId, uri] rows for the study's objects with this sbol:role and/or sbol:type."""
+    conditions = []
+    if role is not None:
+        conditions.append(f"?s sbol:role <{_iri(role)}> .")
+    if rdf_type is not None:
+        conditions.append(f"?s sbol:type <{_iri(rdf_type)}> .")
+    study = _iri(ctx.study_uri)
+    query = _LOOKUP_QUERY % (_iri(ctx.usergraph), _iri(f"{ctx.sbh_prefix}/public"),
+                             study, study, " ".join(conditions))
+    return [[row["id"]["value"], row["s"]["value"]] for row in _sparql_rows(ctx, query)]
+
+
 def _sparql_rows(ctx, query):
     """The result rows of one SPARQL query, with failures mapped as in _send."""
     response = _get(ctx, f"{ctx.sbh_url}/sparql?{urlencode({'query': query})}",

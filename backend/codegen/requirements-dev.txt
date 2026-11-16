@@ -1,0 +1,6 @@
+-r ../requirements.txt
+# excel2sbol 2.0.1 pins rdflib==6.2; without these pins pip backtracks to an old
+# SPARQLWrapper sdist that needs setuptools<58. setuptools<82 is for pyshacl.
+setuptools<82
+rdflib==6.2.0
+SPARQLWrapper==2.0.0
