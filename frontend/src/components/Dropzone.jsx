@@ -5,6 +5,14 @@ import { CgCheckO } from "react-icons/cg"
 import { AiOutlineSmile } from "react-icons/ai"
 import { IoClose, IoRefresh } from "react-icons/io5"
 
+// Returns true if the item being dragged is allowed in a dropzone.
+// Reads the "type:<name>" key that draggable items put on dataTransfer.
+const isDragAllowed = (event, allowedTypes) => {
+    const itemType = Array.from(event.dataTransfer.types || [])
+        .find(key => key.startsWith('type:'))
+        ?.replace('type:', '')
+    return !!itemType && (!allowedTypes || allowedTypes.includes(itemType))
+}
 
 export default function Dropzone({ children, allowedTypes, item, onItemChange, refresh = null, link = null }) {
 
@@ -21,18 +29,17 @@ export default function Dropzone({ children, allowedTypes, item, onItemChange, r
 
     const handleDragOver = event => {
         event.preventDefault()  // necessary for allowing a drag
-        event.dataTransfer.dropEffect = "link"
 
-        const itemType = event.dataTransfer.types
-            .find(key => key.startsWith('type:'))
-            .replace('type:', '')
-        
-        // check if this item is allowed in this dropzone
-        setAllowedToDrop(!allowedTypes || allowedTypes.includes(itemType))
+        const isAllowed = isDragAllowed(event, allowedTypes)
+        event.dataTransfer.dropEffect = isAllowed ? "link" : "none"
+        setAllowedToDrop(isAllowed)
     }
 
     const handleDrop = event => {
-        allowedToDrop && onItemChange?.(event.dataTransfer.getData("fileId") || event.dataTransfer.getData("name"))
+        event.preventDefault()
+        if (isDragAllowed(event, allowedTypes)) {
+            onItemChange?.(event.dataTransfer.getData("fileId") || event.dataTransfer.getData("name"))
+        }
         setAllowedToDrop(null)
     }
 
@@ -97,16 +104,14 @@ export function MultiDropzone({ children, allowedTypes, items = [], onItemsChang
   
     const handleDragOver = event => {
       event.preventDefault();
-      event.dataTransfer.dropEffect = "link";
-      const itemType = event.dataTransfer.types
-        .find(key => key.startsWith('type:'))
-        ?.replace('type:', '');
-      setAllowedToDrop(!allowedTypes || allowedTypes.includes(itemType));
+      const isAllowed = isDragAllowed(event, allowedTypes);
+      event.dataTransfer.dropEffect = isAllowed ? "link" : "none";
+      setAllowedToDrop(isAllowed);
     };
   
         const handleDrop = event => {
             event.preventDefault();
-            if (allowedToDrop) {
+            if (isDragAllowed(event, allowedTypes)) {
                 const newItem = event.dataTransfer.getData("fileId") || event.dataTransfer.getData("name");
                 if (!newItem) {
                     setAllowedToDrop(null);
