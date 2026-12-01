@@ -122,6 +122,9 @@ def xdc_run(files):
     if bob_url and not (bob_token and bob_study_id):
         return jsonify({"error": "BOB URL was provided, but no BOB credentials or study were provided"}), 400
 
+    if bob_url=="http://localhost:8000":
+        bob_url = "http://biological-omnimodal-bank-bob-1:8000"
+
     upload_dir = os.path.join(os.getcwd(), "uploads")
     os.makedirs(upload_dir, exist_ok=True)
 
@@ -264,7 +267,7 @@ def xdc_run(files):
     if bob_url and plate_reader_attachments:
         try:
             from .uploadBOB import upload_to_bob
-
+            print(bob_url)
             bob_result = upload_to_bob(bob_url, bob_token, bob_study_id, metadata_path, safe_metadata_filename,
                                        _plate_files(plate_reader_attachments), synbiohub_collection=subCollectionUrl,
                                        sbh_prefix=sbh_prefix, sbh_token=sbh_token, plate_assays=bob_plate_assays)
@@ -321,10 +324,15 @@ def bob_check(files):
     os.makedirs(upload_dir, exist_ok=True)
     metadata_path = os.path.join(upload_dir, f"{uuid4()}_{safe_metadata_filename}")
     metadata_file.save(metadata_path)
+
+    bob_url = params['bob_url']
+    if bob_url=="http://localhost:8000":
+        bob_url = "http://biological-omnimodal-bank-bob-1:8000"
+
     try:
         from .uploadBOB import check_bob
         plates = {f.filename: f for f in files.getlist('Plate_Reader_Output')}
-        found = check_bob(params['bob_url'], params['bob_token'], params['bob_study_id'], metadata_path, safe_metadata_filename,
+        found = check_bob(bob_url, params['bob_token'], params['bob_study_id'], metadata_path, safe_metadata_filename,
                           _plate_files(plates), params.get('sbh_prefix', ''), params.get('sbh_token', ''), params.get('bob_plate_assays'))
     except Exception as e:
         traceback.print_exc()
