@@ -17,7 +17,7 @@ import { useOpenPanel } from '../../../redux/hooks/panelsHooks'
 import { readStudy } from "../../../modules/util";
 import { useLocalStorage } from '@mantine/hooks';
 import { createWorkflowJSON } from './createWorkflowJSON.js';
-import { TbLinkPlus } from 'react-icons/tb'
+import { TbLinkPlus, TbChevronRight, TbChevronDown } from 'react-icons/tb'
 
 export default function ExplorerList({workDir, objectTypesToList}) {
 
@@ -302,6 +302,7 @@ export default function ExplorerList({workDir, objectTypesToList}) {
                 value={openSections}
                 onChange={setOpenSections}
                 chevronPosition="left"
+                disableChevronRotation
                 styles={accordionStyles}
             >
                 {
@@ -313,7 +314,9 @@ export default function ExplorerList({workDir, objectTypesToList}) {
                                 .sort((a, b) => a.name?.localeCompare(b.name))
                             return (    
                                 <Accordion.Item value={objectType.id} key={i}>
-                                    <Accordion.Control>
+                                    <Accordion.Control
+                                        chevron={openSections.includes(objectType.id) ? <TbChevronDown /> : <TbChevronRight />}
+                                    >
                                         <Title order={6} sx={titleStyle} >{objectType.listTitle}</Title>
                                     </Accordion.Control>
                                     <Accordion.Panel>
