@@ -17,7 +17,7 @@ import { useOpenPanel } from '../../../redux/hooks/panelsHooks'
 import { readStudy } from "../../../modules/util";
 import { useLocalStorage } from '@mantine/hooks';
 import { createWorkflowJSON } from './createWorkflowJSON.js';
-import { TbLinkPlus } from 'react-icons/tb'
+import { TbLinkPlus, TbChevronRight, TbChevronDown } from 'react-icons/tb'
 
 export default function ExplorerList({workDir, objectTypesToList}) {
 
@@ -33,6 +33,10 @@ export default function ExplorerList({workDir, objectTypesToList}) {
     const [importedFile, setImportedFile] = useState(null)
     const [folderCollectionUri, setFolderCollectionUri] = useState(null)
     const [dataSBH] = useLocalStorage({ key: "SynbioHub", defaultValue: [] });
+
+    // Add state for sections (ie. are they expanded or collapsed) so that they don't automatically reopen when the sidebar is resized
+    const allSectionIds = Object.values(ObjectTypes).map(({ id }) => id)
+    const [openSections, setOpenSections] = useState(allSectionIds)
 
     useEffect(() => {
         let cancelled = false
@@ -295,10 +299,12 @@ export default function ExplorerList({workDir, objectTypesToList}) {
             <Accordion
                 mt={10}
                 multiple
-                defaultValue={[...Object.values(ObjectTypes).map(({ id }) => id)]}
+                value={openSections}
+                onChange={setOpenSections}
+                chevronPosition="left"
+                disableChevronRotation
                 styles={accordionStyles}
-                key={Math.random()}     // this forces re-render and fixes accordion heights
-                >
+            >
                 {
                     // create AccordionItems by object type
                     Object.values(ObjectTypes).map((objectType, i) => {
@@ -308,7 +314,9 @@ export default function ExplorerList({workDir, objectTypesToList}) {
                                 .sort((a, b) => a.name?.localeCompare(b.name))
                             return (    
                                 <Accordion.Item value={objectType.id} key={i}>
-                                    <Accordion.Control>
+                                    <Accordion.Control
+                                        chevron={openSections.includes(objectType.id) ? <TbChevronDown /> : <TbChevronRight />}
+                                    >
                                         <Title order={6} sx={titleStyle} >{objectType.listTitle}</Title>
                                     </Accordion.Control>
                                     <Accordion.Panel>
