@@ -1,16 +1,13 @@
 import { BiSpreadsheet } from "react-icons/bi"
-import { IoAnalyticsSharp } from "react-icons/io5"
-import { TbComponents } from "react-icons/tb"
 import { PiTreeStructureFill } from "react-icons/pi"
-import { GiSewingMachine } from "react-icons/gi"
-import { GiThorHammer} from "react-icons/gi"
-import { AiOutlineExperiment } from "react-icons/ai";
 import { MdOutlineViewModule } from "react-icons/md";
 import { VscOutput, VscGraphLine } from "react-icons/vsc";
 import { FaDna } from "react-icons/fa";
 import { FiDatabase, FiArchive } from "react-icons/fi";
+import { TbLink } from "react-icons/tb";
 
-const SEQ_IMPROVE_LINK = import.meta.env.VITE_SEQIMPROVE_URL
+const SEQ_IMPROVE_LINK = (window.SYNBIOSUITE_CONFIG?.SEQIMPROVE_URL ??
+ import.meta.env.VITE_SEQIMPROVE_URL)
 
 export const BLANK_SBOL = `<?xml version="1.0" ?>
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:sbol="http://sbols.org/v2#" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:prov="http://www.w3.org/ns/prov#" xmlns:om="http://www.ontology-of-units-of-measure.org/resource/om-2/" xmlns:SBOLCanvas="https://sbolcanvas.org/">
@@ -42,6 +39,25 @@ export const ObjectTypes = {
         icon: FiDatabase,
         isRepository: true,
     },
+    Collections: {
+        id: "synbio.object-type.collections",
+        title: "Collections",
+        listTitle: "Collections",
+        fileNameMatch: /\.json$/,
+        icon: TbLink,
+        iframeUrl: SEQ_IMPROVE_LINK,
+        createable: false,
+        importable: false,
+        uploadable: false,
+        updateable: false,
+        annotatable: false,
+        renameable: false,
+        openable: false,
+        extension: '.json',
+        subdirectory: "collections",
+        downloadable: false,
+        limitOne: false,
+    },
     Resources: {
         id: "synbio.object-type.resources",
         title: "Resources",
@@ -54,6 +70,8 @@ export const ObjectTypes = {
         uploadable: true,
         updateable: true,
         annotatable: false,
+        renameable: true,
+        openable: true,
         extension: '.json',
         subdirectory: "resources",
         downloadable: true,
@@ -71,6 +89,9 @@ export const ObjectTypes = {
         importable: true,
         uploadable: true,
         annotatable: true,
+        downloadable: false,
+        renameable: true,
+        openable: true,
         extension: '.xml',
         subdirectory: "devices",
     },   
@@ -84,7 +105,10 @@ export const ObjectTypes = {
         createable: true,
         importable: true,
         uploadable: true,
+        downloadable: false,
+        openable: true,
         extension: '.xml',
+        renameable: true,
         badgeLabel: "SBOL",
     },
     SBML: {
@@ -96,6 +120,9 @@ export const ObjectTypes = {
         icon: PiTreeStructureFill,
         importable: true,
         uploadable: false,
+        downloadable: false,
+        openable: true,
+        renameable: true,
         badgeLabel: "SBML",
     },
     OMEX: {
@@ -106,6 +133,9 @@ export const ObjectTypes = {
         icon: FiArchive,
         importable: true,
         uploadable: false,
+        downloadable: false,
+        openable: true,
+        renameable: true,
         badgeLabel: "OMEX",
     },
     Analysis: {
@@ -116,6 +146,9 @@ export const ObjectTypes = {
         icon: VscGraphLine,
         createable: true,
         uploadable: false,
+        downloadable: false,
+        renameable: true,
+        openable: true,
         extension: '.analysis',
     },
     Plasmids: {
@@ -126,6 +159,9 @@ export const ObjectTypes = {
         createable: true,
         importable: true,
         uploadable: true,
+        downloadable: false,
+        renameable: true,
+        openable: true,
         iframeImport: true,
         iframeUrl: SEQ_IMPROVE_LINK,
         extension: '.xml',
@@ -146,23 +182,12 @@ export const ObjectTypes = {
         importable: true,
         uploadable: true,
         updateable: true,
-        subdirectory: "strains",
         downloadable: true,
+        renameable: true,
+        openable: true,
+        subdirectory: "strains",
         limitOne: true,
     },
-    /*
-    BuildPlans: {
-        id: "synbio.object-type.buildplans",
-        title: "Build Plans",
-        listTitle: "Build Plans",
-        fileNameMatch: /\.json$/,
-        icon: GiSewingMachine,
-        createable: true,
-        extension: '.json',
-        subdirectory: "buildPlans",
-        visible: false
-    },
-    */
     SampleDesigns: {
         id: "synbio.object-type.sample-designs",
         title: "Sample Designs",
@@ -174,8 +199,10 @@ export const ObjectTypes = {
         importable: true,
         uploadable: true,
         updateable: true,
-        subdirectory: "sampleDesigns",
         downloadable: true,
+        subdirectory: "sampleDesigns",
+        openable: true,
+        renameable: true,
         limitOne: true,
     },
     Metadata: {
@@ -186,8 +213,10 @@ export const ObjectTypes = {
         icon: BiSpreadsheet,
         createable: false,
         importable: true,
-        subdirectory: "assays",
         downloadable: true,
+        renameable: true,
+        openable: true,
+        subdirectory: "assays",
     },
     PlateReader: {
         id: "synbio.object-type.plate-reader",
@@ -197,6 +226,9 @@ export const ObjectTypes = {
         icon: VscOutput,
         createable: false,
         importable: true,
+        downloadable: false,
+        renameable: true,
+        openable: true,
         subdirectory: "plateReaderOutputs",
     },
     Results: {
@@ -207,6 +239,9 @@ export const ObjectTypes = {
         icon: VscOutput,
         createable: false,
         importable: true,
+        downloadable: false,
+        renameable: true,
+        openable: true,
         subdirectory: "experimentalResults",
     },
     Flapjack: {
