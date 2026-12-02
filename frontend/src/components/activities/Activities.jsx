@@ -5,7 +5,7 @@ import { SVGIcon } from '../../icons'
 import SaveIndicatorDisplay from '../saveIndicatorDisplay'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useDispatch } from 'react-redux';
-import { openLogin, openMicrosoft } from '../../redux/slices/modalSlice';
+import { openMicrosoft } from '../../redux/slices/modalSlice';
 import { msalInstance } from '../../microsoft-utils/auth/msalInit'
 
 // constants for resizable sidebar
@@ -70,14 +70,10 @@ export default function Activities() {
     }, [handleResizeMove, handleResizeEnd])
 
     useEffect(() => {
-        if (activeActivity === "synbio.activity.login-status-panel") {
-            setActiveActivity("synbio.activity.local-file-explorer");
-            dispatch(openLogin());
-        } else if (activeActivity === "synbio.activity.microsoft-status") {
-            setActiveActivity("synbio.activity.microsoft-status");
+        if (activeActivity === "synbio.activity.microsoft-status") {
             dispatch(openMicrosoft());
         }
-    }, [activeActivity])
+    }, [activeActivity, dispatch])
 
     // create tabs
     const tabs = Object.entries(activities).map(([activityId, activityState]) => {

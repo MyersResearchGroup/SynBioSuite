@@ -32,7 +32,10 @@ export default function ExplorerList({workDir, objectTypesToList}) {
 
     const [importedFile, setImportedFile] = useState(null)
     const [folderCollectionUri, setFolderCollectionUri] = useState(null)
+    const [studyRegistryURL, setStudyRegistryURL] = useState(null)
+    const [studyFlapjackRegistryURL, setStudyFlapjackRegistryURL] = useState(null)
     const [dataSBH] = useLocalStorage({ key: "SynbioHub", defaultValue: [] });
+    const [dataFJ] = useLocalStorage({ key: "Flapjack", defaultValue: [] });
 
     // Add state for sections (ie. are they expanded or collapsed) so that they don't automatically reopen when the sidebar is resized
     const allSectionIds = Object.values(ObjectTypes).map(({ id }) => id)
@@ -41,11 +44,15 @@ export default function ExplorerList({workDir, objectTypesToList}) {
     useEffect(() => {
         let cancelled = false
         setFolderCollectionUri(null)
+        setStudyRegistryURL(null)
+        setStudyFlapjackRegistryURL(null)
 
         readStudy(workDir)
             .then(study => {
                 if (cancelled) return
 
+                setStudyRegistryURL(study.registryURL || null)
+                setStudyFlapjackRegistryURL(study.registryURLFJ || null)
                 const uri = study.collectionUri || null
                 const collectionUri = uri && study.registryPrefix && study.registryURL
                     ? uri.replace(study.registryPrefix, study.registryURL)
@@ -53,7 +60,11 @@ export default function ExplorerList({workDir, objectTypesToList}) {
                 setFolderCollectionUri(collectionUri)
             })
             .catch(() => {
-                if (!cancelled) setFolderCollectionUri(null)
+                if (!cancelled) {
+                    setFolderCollectionUri(null)
+                    setStudyRegistryURL(null)
+                    setStudyFlapjackRegistryURL(null)
+                }
             })
 
         return () => {
@@ -373,6 +384,10 @@ export default function ExplorerList({workDir, objectTypesToList}) {
                                         <Registries 
                                             typeOfRegistry={objectType.listTitle}
                                             title={objectType.title}
+                                            selectedRegistry={studyRegistryURL}
+                                            storedSBHRegistries={dataSBH}
+                                            selectedFlapjackRegistry={studyFlapjackRegistryURL}
+                                            storedFlapjackRegistries={dataFJ}
                                         /> : <></>
                                     }
                                     </Accordion.Panel>
