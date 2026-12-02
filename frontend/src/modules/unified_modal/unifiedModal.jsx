@@ -27,7 +27,7 @@ export const MODAL_TYPES = {
 };
 
 const MODAL_FLOWS = {
-    [MODAL_TYPES.SBH_LOGIN]: [MODAL_TYPES.ADD_SBH_REPO, MODAL_TYPES.FLAPJACK_OPTIONS],
+    [MODAL_TYPES.SBH_LOGIN]: [MODAL_TYPES.ADD_SBH_REPO, MODAL_TYPES.FLAPJACK_OPTIONS, MODAL_TYPES.COLLECTION_BROWSER],
     [MODAL_TYPES.FJ_LOGIN]: [MODAL_TYPES.ADD_FJ_REPO, MODAL_TYPES.FLAPJACK_OPTIONS],
     [MODAL_TYPES.ADD_SBH_REPO]: [MODAL_TYPES.SBH_LOGIN],
     [MODAL_TYPES.ADD_FJ_REPO]: [MODAL_TYPES.FJ_LOGIN],
@@ -291,6 +291,24 @@ function UnifiedModal({
                             shouldReturnToCredentialCheck ? goBack() : completeWorkflow(result);
                         }}
                         {...commonProps}
+                        onLoginSuccess={(result) => {
+                            if (isCollectionBrowserLogin) {
+                                const resumed = navigateTo(MODAL_TYPES.COLLECTION_BROWSER, {
+                                    selectedRepo: result.selectedRepo,
+                                    authToken: result.authToken,
+                                    validated: false,
+                                });
+                                if (!resumed) {
+                                    goBack();
+                                }
+                            } else if (shouldReturnToCredentialCheck) {
+                                goBack();
+                            } else if (modalHistory.length === 0) {
+                                completeWorkflow(result);
+                            } else {
+                                goBack();
+                            }
+                        }}
                         onBack={isCollectionBrowserLogin ? handleClose : undefined}
                     />
                 );
