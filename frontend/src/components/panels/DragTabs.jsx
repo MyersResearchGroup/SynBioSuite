@@ -163,29 +163,7 @@ const tabsStyles = theme => ({
         paddingTop: 5,
         whiteSpace: 'nowrap',
         display: 'block',
-    },
-    tab: {
-        padding: 0,
-        display: 'inline-block',
-        position: 'relative',
-        backgroundColor: theme.colors.dark[7],
-        '&:hover': {
-            backgroundColor: theme.colors.dark[6]
-        },
-        '&[data-active]': {
-            borderColor: theme.colors.dark[3] + ' !important',
-            backgroundColor: theme.colors.dark[6] + ' !important',
-        }
-    },
-    panel: {
-        padding: 0,
-        height: '100%',
-        minHeight: 0,
-        overflow: 'hidden'
-    },
-    tabsListWrapper: {
-        overflowX: 'scroll',    // fallback
-        overflowX: 'overlay',
+        overflowX: 'auto',
         overflowY: 'hidden',
 
         // scrollbar styles
@@ -215,5 +193,24 @@ const tabsStyles = theme => ({
         '&:hover::-webkit-scrollbar-thumb': {
             backgroundColor: theme.colors.dark[4],
         }
-    }
+    },
+    tab: {
+        padding: 0,
+        display: 'inline-block',
+        position: 'relative',
+        backgroundColor: theme.colors.dark[7],
+        '&:hover': {
+            backgroundColor: theme.colors.dark[6]
+        },
+        '&[data-active]': {
+            borderColor: theme.colors.dark[3] + ' !important',
+            backgroundColor: theme.colors.dark[6] + ' !important',
+        }
+    },
+    panel: {
+        padding: 0,
+        height: '100%',
+        minHeight: 0,
+        overflow: 'hidden'
+    },
 })
