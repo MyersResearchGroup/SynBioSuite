@@ -22,6 +22,11 @@ export default function DragTabs({
         tabRefs.current = tabRefs.current.slice(0, tabIds.length)
     }, [tabIds])
 
+    // scroll the active tab into view (newly opened or switched-to panels)
+    useEffect(() => {
+        tabRefs.current[tabIds.indexOf(active)]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+    }, [active])
+
 
     // drag handlers
 
