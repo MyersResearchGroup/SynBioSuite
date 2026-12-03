@@ -8,15 +8,23 @@ import { getPanelTypeForObject } from '../../../panels'
 import store from '../../../redux/store'
 import { ObjectTypes, getObjectType } from "../../../objectTypes"
 import { Button, Menu, Modal, TextInput } from '@mantine/core'
+import axios from 'axios'
+import { showErrorNotification } from '../../../modules/util'
+import { showNotification } from '@mantine/notifications'
+import { useLocalStorage } from '@mantine/hooks'
+import { useUnifiedModal } from '../../../redux/hooks/useUnifiedModal'
 
 export default function ExplorerListItem({ fileId, icon }) {
 
     const file = useFile(fileId)
 
     const [uploadInfo, setUploadInfo] = useState(null)
+    const [linkedCollectionInfo, setLinkedCollectionInfo] = useState(null)
     const [fileInUse, setFileInUse] = useState(null)
+    const [synbioHubRegistries] = useLocalStorage({ key: 'SynbioHub', defaultValue: [] })
 
     const uploadRevision = useSelector(state => state.workingDirectory.uploadRevision ?? 0)
+    const { workflows } = useUnifiedModal()
 
     const [renameOpen, setRenameOpen] = useState(false)
     const [newName, setNewName] = useState('')
@@ -47,6 +55,7 @@ export default function ExplorerListItem({ fileId, icon }) {
     useEffect(() => {
         const getUploadInfo = async () => {
             try {
+                setLinkedCollectionInfo(null)
                 setFileInUse(false)
                 let jsonFile;
                 if (file?.objectType === 'synbio.object-type.study-data' ||
@@ -141,6 +150,21 @@ export default function ExplorerListItem({ fileId, icon }) {
                 }
                 const jsonText = await jsonFile.text();
                 const json = JSON.parse(jsonText);
+                const linkedUpload = Array.isArray(json.uploads)
+                    ? json.uploads.find(upload => upload.file === 'linked_collection')
+                    : null
+                if (file?.objectType === ObjectTypes.Collections.id && json.file === 'linked_collection' && linkedUpload) {
+                    const memberUri = json.collection?.uri
+                    const collectionUri = linkedUpload.collectionUri
+                    if (collectionUri && memberUri) {
+                        setLinkedCollectionInfo({
+                            collectionUri,
+                            memberUri,
+                            selectedRepo: json.collection?.selectedRepo || linkedUpload.selectedRepo,
+                            expectedEmail: json.collection?.userEmail || linkedUpload.userEmail,
+                        })
+                    }
+                }
                 if (Array.isArray(json.uploads) && json.uploads.length > 0) {
                     setUploadInfo(json.uploads[json.uploads.length - 1]);
                 } else {
@@ -152,6 +176,73 @@ export default function ExplorerListItem({ fileId, icon }) {
         };
         getUploadInfo();
     }, [file?.id, file?.name, uploadRevision]);
+
+    const handleDeleteLinkedCollection = async () => {
+        if (!linkedCollectionInfo?.selectedRepo) {
+            showErrorNotification('Delete failed', 'The linked collection does not contain a SynBioHub repository.');
+            return;
+        }
+
+        let remoteMembershipRemoved = false
+        try {
+            const loginResult = await new Promise(resolve => {
+                workflows.importToStudy(resolve, {
+                    selectedRepo: linkedCollectionInfo.selectedRepo,
+                    expectedEmail: linkedCollectionInfo.expectedEmail,
+                })
+            })
+            if (!loginResult?.completed || !loginResult.authToken) {
+                showNotification({
+                    title: 'Delete cancelled',
+                    message: 'Log in to the linked SynBioHub repository to remove this membership.',
+                    color: 'yellow',
+                })
+                return
+            }
+
+            const repoInfo = synbioHubRegistries.find(
+                repo => repo.registryURL === linkedCollectionInfo.selectedRepo
+            )
+            const registryAPI = repoInfo?.registryAPI || linkedCollectionInfo.selectedRepo
+            const registryPrefix = repoInfo?.registryPrefix || linkedCollectionInfo.selectedRepo
+            const collectionEndpoint = linkedCollectionInfo.collectionUri.replace(
+                registryPrefix,
+                registryAPI
+            )
+            console.log(collectionEndpoint, linkedCollectionInfo.memberUri)
+            const params = new URLSearchParams({ member: linkedCollectionInfo.memberUri })
+            await axios.post(
+                `${collectionEndpoint}/removeMembership`,
+                params.toString(),
+                {
+                    headers: {
+                        Accept: 'text/plain',
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'X-authorization': loginResult.authToken,
+                    },
+                }
+            )
+            remoteMembershipRemoved = true
+
+            const deleteResult = await commands.FileDelete.execute(fileId)
+            if (deleteResult) {
+                throw new Error(deleteResult)
+            }
+
+            showNotification({
+                title: 'Delete successful',
+                message: 'The study was removed from the SynBioHub collection and its linked collection file was deleted.',
+                color: 'green',
+            })
+        } catch (error) {
+            showErrorNotification(
+                remoteMembershipRemoved ? 'Local delete failed' : 'Delete failed',
+                remoteMembershipRemoved
+                    ? `SynBioHub membership was removed, but the linked collection file could not be deleted: ${error.message}`
+                    : error.message
+            )
+        }
+    }
 
     // handle opening of file
     const openPanel = useOpenPanel()
@@ -260,6 +351,11 @@ export default function ExplorerListItem({ fileId, icon }) {
                 </Menu.Target>
 
                 <Menu.Dropdown>
+                    {linkedCollectionInfo && (
+                        <Menu.Item color="red" onClick={handleDeleteLinkedCollection}>
+                            Unlink
+                        </Menu.Item>
+                    )}
                     {contextMenuCommands.map(cmd =>
                         <Menu.Item
                             key={cmd.id}
