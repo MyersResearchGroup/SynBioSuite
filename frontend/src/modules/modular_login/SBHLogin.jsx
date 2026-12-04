@@ -74,12 +74,25 @@ const getProfile = async (instance, auth) => {
     }
 };
 
-const SBHInstanceLogin = ({ opened = true, onClose, onBack, goBack, setRepoSelection }) => {
+const SBHInstanceLogin = ({
+    opened = true,
+    onClose,
+    onBack,
+    goBack,
+    setRepoSelection,
+    selectedRepo,
+    preservePrimary = false,
+}) => {
     const [instanceData, setInstanceData] = useLocalStorage({ key: 'SynbioHub', defaultValue: [] });
     const [registerOpened, setRegisterOpened] = useState(false);
     const dispatch = useDispatch();
-    const selected = useSelector(state => state.primaryRepository.sbhPrimary);
-    const setSelected = (value) => dispatch(setSBHPrimary(typeof value === 'function' ? value(selected) : value));
+    const primaryRepo = useSelector(state => state.primaryRepository.sbhPrimary);
+    const selected = selectedRepo || primaryRepo;
+    const setSelected = (value) => {
+        if (!preservePrimary) {
+            dispatch(setSBHPrimary(typeof value === 'function' ? value(primaryRepo) : value));
+        }
+    };
 
     const form = useForm({
         initialValues: {

@@ -111,6 +111,10 @@ function UnifiedModal({
             return;
         }
 
+        if (modalData[MODAL_TYPES.SBH_LOGIN]?.preservePrimary || modalProps.preservePrimary) {
+            return;
+        }
+
         const selectedRepo =
             modalData[MODAL_TYPES.SBH_LOGIN]?.selectedRepo
             || modalData.selectedRepo

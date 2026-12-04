@@ -2,9 +2,9 @@
 import {Text, Group, Menu} from '@mantine/core'
 import {useDispatch} from "react-redux";
 import { useState } from 'react'
-import axios from 'axios';
 import { useLocalStorage } from '@mantine/hooks';
 import { cleanNotifications, showNotification } from '@mantine/notifications';
+import { SBHLogout } from '../../../API';
 import commands from '../../../commands.js';
 import panelsSlice from '../../../redux/slices/panelsSlice'
 const { actions } = panelsSlice
@@ -54,8 +54,8 @@ export default function ListRegistries({registry, defaultRegistry, onConfirmDele
             modalType,
             allowedModals: [modalType, addRegistryModal],
             props: isSynBioHub
-                ? { selectedRepo: registry }
-                : { selectedRepo: registry, selectedFJRepo: registry },
+                ? { selectedRepo: registry, preservePrimary: true }
+                : { selectedRepo: registry, selectedFJRepo: registry, preservePrimary: true },
         }))
     }
 
@@ -77,21 +77,9 @@ export default function ListRegistries({registry, defaultRegistry, onConfirmDele
 
         if (isSynBioHub && instance?.authtoken) {
             try {
-                await axios.post(`${instance.registryAPI || registry}/logout`, null, {
-                    headers: {
-                        Accept: 'text/plain; charset=UTF-8',
-                        'X-authorization': instance.authtoken,
-                    },
-                })
-            } catch (error) {
+                await SBHLogout(instance.authtoken, instance.registryAPI || registry)
+            } catch {
                 clearStoredCredentials()
-                cleanNotifications()
-                showNotification({
-                    title: 'Logout Failed',
-                    message: 'Unable to log out from SynBioHub. Stored credentials have been cleared.',
-                    color: 'red',
-                })
-                console.error('SynBioHub logout failed:', error)
                 return
             }
         }
