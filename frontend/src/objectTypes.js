@@ -22,15 +22,6 @@ export const BLANK_SBOL = `<?xml version="1.0" ?>
 </SBOLCanvas:Layout>
 </rdf:RDF>`
 
-export const BLANK_SBML = `<?xml version="1.0" encoding="UTF-8"?>
-<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
-  <model id="sbolcanvas_model">
-    <listOfCompartments>
-      <compartment id="Cell" constant="true"/>
-    </listOfCompartments>
-  </model>
-</sbml>`
-
 export const ObjectTypes = {
     SYNBIOHUB: {
         id: "synbio.object-type.synbiohub",

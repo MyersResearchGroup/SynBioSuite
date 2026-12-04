@@ -1,7 +1,7 @@
 import store from "./redux/store"
 import { isPanelOpen, panelsActions, panelsSelectors, serializePanel, resolveExperimentBackingFile } from "./redux/hooks/panelsHooks"
 import { workDirActions, writeToFileHandle, readFileFromPath, createFileInDirectory } from "./redux/hooks/workingDirectoryHooks"
-import { ObjectTypes, BLANK_SBML } from "./objectTypes"
+import { ObjectTypes } from "./objectTypes"
 import { showErrorNotification } from "./modules/util"
 import { showNotification } from "@mantine/notifications"
 import { openUnifiedModal } from "./redux/slices/modalSlice"
@@ -350,10 +350,7 @@ export default {
             await writeToFileHandle(targetFile, serializePanel(file.id))
             store.dispatch(workingDirectorySlice.actions.uploadChanged())
 
-            if (file.objectType === ObjectTypes.SBOL.id) {
-                const panel = panelsSelectors.selectById(store.getState(), file.id)
-                const sbmlContent = panel?.sbml || BLANK_SBML
-
+            if (file.objectType === ObjectTypes.SBOL.id && panel?.sbml) {
                 const baseName = file.name.replace(/\.xml$/, '').replace(/_sbol$/, '')
                 const sbmlFileName = baseName + '_sbml.xml'
 
@@ -362,7 +359,7 @@ export default {
                     const dirHandle = store.getState().workingDirectory.directoryHandle
                     sbmlFile = await createFileInDirectory(dirHandle, sbmlFileName, ObjectTypes.SBML.id, store.dispatch)
                 }
-                await writeToFileHandle(sbmlFile, sbmlContent)
+                await writeToFileHandle(sbmlFile, panel.sbml)
             }
         }
     },
