@@ -291,6 +291,7 @@ function UnifiedModal({
                             shouldReturnToCredentialCheck ? goBack() : completeWorkflow(result);
                         }}
                         {...commonProps}
+                        onLoginSuccess={modalHistory.length === 0 ? completeWorkflow : undefined}
                         onBack={isCollectionBrowserLogin ? handleClose : undefined}
                     />
                 );
