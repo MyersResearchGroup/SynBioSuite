@@ -11,11 +11,22 @@ import { getPrimaryColor } from '../../../modules/colorScheme';
 /**
  * Component to handle the creation, deletion, and containment of SynBioHub registries.
  */
-export default function Registries({typeOfRegistry, title, defaultRegistry = null}){
+export default function Registries({
+    typeOfRegistry,
+    title,
+    defaultRegistry = null,
+    selectedRegistry,
+    storedSBHRegistries = [],
+    selectedFlapjackRegistry,
+    storedFlapjackRegistries = [],
+}){
     const dispatch = useDispatch()
 
     // When initializing registries state
     const storageKey = typeOfRegistry == 'SynBioHub Repositories' ? 'SynbioHub' : 'Flapjack';
+    const isSynBioHub = storageKey === 'SynbioHub';
+    const storedAuthRegistries = isSynBioHub ? storedSBHRegistries : storedFlapjackRegistries;
+    const selectedStudyRegistry = isSynBioHub ? selectedRegistry : selectedFlapjackRegistry;
     const storedRegistries = JSON.parse(localStorage.getItem(storageKey)) || [];
     const cleanedRegistries = storedRegistries.map(reg => reg.registryURL);
 
@@ -89,6 +100,10 @@ export default function Registries({typeOfRegistry, title, defaultRegistry = nul
                         return <ListRegistries 
                         key={registry} 
                         registry={registry} 
+                        isSynBioHub={isSynBioHub}
+                        showAuthStatus
+                        isSelected={registry === selectedStudyRegistry}
+                        isLoggedIn={storedAuthRegistries.some(item => item.registryURL === registry && Boolean(item.authtoken))}
                         defaultRegistry={defaultRegistry} 
                         onConfirmDelete={onConfirmDelete}/>
                     })

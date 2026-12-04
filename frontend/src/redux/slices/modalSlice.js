@@ -3,7 +3,6 @@ import { createSlice } from '@reduxjs/toolkit';
 //TODO: @Kerem-G Modify this so that this file follows Redux serialization practices (remove function typed variables)
 
 const initialState = {
-    loginOpen: false,
     microsoftOpen: false,
     
     // Unified modal state
@@ -22,12 +21,6 @@ export const modalSlice = createSlice({
     name: 'modals',
     initialState,
     reducers: {
-        openLogin: (state) => {
-            state.loginOpen = true;
-        },
-        closeLogin: (state) => {
-            state.loginOpen = false;
-        },
         openMicrosoft: (state) => {
             state.microsoftOpen = true;
         },
@@ -75,7 +68,6 @@ export const modalSlice = createSlice({
 });
 
 export const { 
-    openLogin, closeLogin,
     openMicrosoft, closeMicrosoft,
     openUnifiedModal, closeUnifiedModal, clearPendingCallback,
 } = modalSlice.actions;

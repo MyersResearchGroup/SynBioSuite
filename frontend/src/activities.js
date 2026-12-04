@@ -1,8 +1,7 @@
 import ExplorerActivityView from "./components/activities/explorer/ExplorerActivityView"
 import BugReportView from "./components/activities/explorer/BugReportView"
 import GitHubView from "./components/activities/explorer/GitHubView";
-import LoginStatus from "./components/activities/explorer/LoginStatus";
-import { FileIcon, BugReport, ProfileWhite, MicrosoftLogo } from "./icons"
+import { FileIcon, BugReport, MicrosoftLogo } from "./icons"
 import { RiGithubFill } from "react-icons/ri";
 import { TiPipette } from "react-icons/ti";
 import { ObjectTypes } from "./objectTypes";
@@ -88,18 +87,12 @@ export const Activities = {
     },
 
     // Any activities below will be pushed to the bottom of the toolbar
-    LoginStatusPanel: {
-        id: "synbio.activity.login-status-panel",
-        title: "Check Login Status",
-        component: LoginStatus,
-        icon: ProfileWhite,
-        mt: 'auto'
-    },
     GitHub: {
         id: "synbio.activity.GitHub",
         title: "GitHub and Website ",
         component: GitHubView,
         icon: RiGithubFill,
+        mt: 'auto'
     },
     BugReport: {
         id: "synbio.activity.bug-report",

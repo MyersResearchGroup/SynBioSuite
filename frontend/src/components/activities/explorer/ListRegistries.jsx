@@ -2,21 +2,29 @@
 import {Text, Group, Menu} from '@mantine/core'
 import {useDispatch} from "react-redux";
 import { useState } from 'react'
+import { useLocalStorage } from '@mantine/hooks';
+import { cleanNotifications, showNotification } from '@mantine/notifications';
+import { SBHLogout } from '../../../API';
 import commands from '../../../commands.js';
 import panelsSlice from '../../../redux/slices/panelsSlice'
 const { actions } = panelsSlice
-import { FiDatabase } from "react-icons/fi";
+import { openUnifiedModal } from '../../../redux/slices/modalSlice';
+import { MODAL_TYPES } from '../../../modules/unified_modal/unifiedModal';
+import { FiDatabase, FiLogIn, FiLogOut } from "react-icons/fi";
 
 
 /**
  * Helper Component for AddRegistry.jsx. Responsible for rendering individual items, opening a new panel, 
  * and adding a delete functionality to each item.
  */
-export default function ListRegistries({registry, defaultRegistry, onConfirmDelete}){
+export default function ListRegistries({registry, defaultRegistry, onConfirmDelete, isSynBioHub = false, showAuthStatus = false, isSelected = false, isLoggedIn = false}){
     const dispatch = useDispatch()
     const [contextMenuOpen, setContextMenuOpen] = useState(false)
-
     const [registryToDelete, setRegistryToDelete] = useState('')
+    const storageKey = isSynBioHub ? 'SynbioHub' : 'Flapjack'
+    const [instances, setInstances] = useLocalStorage({ key: storageKey, defaultValue: [] })
+    const instance = instances.find(item => item.registryURL === registry)
+    const loggedIn = Boolean(instance?.authtoken)
     
     // Open up the panel
     const onDoubleClick = () => {
@@ -38,6 +46,53 @@ export default function ListRegistries({registry, defaultRegistry, onConfirmDele
         commands.FileDelete
     ]
 
+    const handleLogin = () => {
+        const modalType = isSynBioHub ? MODAL_TYPES.SBH_LOGIN : MODAL_TYPES.FJ_LOGIN
+        const addRegistryModal = isSynBioHub ? MODAL_TYPES.ADD_SBH_REPO : MODAL_TYPES.ADD_FJ_REPO
+
+        dispatch(openUnifiedModal({
+            modalType,
+            allowedModals: [modalType, addRegistryModal],
+            props: isSynBioHub
+                ? { selectedRepo: registry, preservePrimary: true }
+                : { selectedRepo: registry, selectedFJRepo: registry, preservePrimary: true },
+        }))
+    }
+
+    const handleLogout = async () => {
+        const clearStoredCredentials = () => {
+            setInstances(current => current.map(item => item.registryURL === registry
+                ? {
+                    ...item,
+                    email: '',
+                    authtoken: '',
+                    username: '',
+                    ...(isSynBioHub
+                        ? { name: '', affiliation: '' }
+                        : { refresh: '' }),
+                }
+                : item
+            ))
+        }
+
+        if (isSynBioHub && instance?.authtoken) {
+            try {
+                await SBHLogout(instance.authtoken, instance.registryAPI || registry)
+            } catch {
+                clearStoredCredentials()
+                return
+            }
+        }
+
+        clearStoredCredentials()
+        cleanNotifications()
+        showNotification({
+            title: 'Logout Successful',
+            message: `You have successfully logged out of the ${isSynBioHub ? 'SynBioHub' : 'Flapjack'} repository.`,
+            color: 'green',
+        })
+    }
+
     return(
         <Menu
             shadow="md"
@@ -50,7 +105,12 @@ export default function ListRegistries({registry, defaultRegistry, onConfirmDele
         >
             <Menu.Target>
                 <Group
-                    sx={groupStyle}
+                    sx={(theme) => ({
+                        ...groupStyle(theme),
+                        ...(showAuthStatus && {
+                            color: theme.colors[isLoggedIn ? 'green' : 'red'][isSelected ? 8 : 4],
+                        }),
+                    })}
                     onDoubleClick={onDoubleClick}
                     onContextMenu={handleRightClick}
                     >
@@ -60,6 +120,12 @@ export default function ListRegistries({registry, defaultRegistry, onConfirmDele
             </Menu.Target>
             
             <Menu.Dropdown>
+            <Menu.Item
+                icon={loggedIn ? <FiLogOut /> : <FiLogIn />}
+                onClick={loggedIn ? handleLogout : handleLogin}
+            >
+                {loggedIn ? 'Log Out' : 'Log In'}
+            </Menu.Item>
             {contextMenuCommands.map(cmd =>
             <Menu.Item
                 key={cmd.id}
