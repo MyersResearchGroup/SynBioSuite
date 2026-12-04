@@ -4,7 +4,7 @@ import axios from 'axios'
 import CreateNewButton from "./CreateNewButton"
 import { Accordion, Group, ScrollArea, Text, Title} from '@mantine/core'
 import { AiOutlineLink } from 'react-icons/ai'
-import { ObjectTypes, BLANK_SBML } from '../../../objectTypes'
+import { ObjectTypes } from '../../../objectTypes'
 import ExplorerListItem from './ExplorerListItem'
 import ImportFile from './ImportFile'
 import { useEffect, useState} from 'react'
@@ -183,8 +183,6 @@ export default function ExplorerList({workDir, objectTypesToList}) {
         if (objectType.id === ObjectTypes.SBOL.id) {
             const directory = tempDirectory || workDir
             createFile(fileName + "_sbol.xml", objectType.id, directory)
-            const sbmlHandle = await createFileInDirectory(directory, fileName + "_sbml.xml", ObjectTypes.SBML.id, dispatch)
-            await writeToFileHandle(sbmlHandle, BLANK_SBML)
         } else {
             createFile(fileName + objectType.extension, objectType.id, tempDirectory)
         }
