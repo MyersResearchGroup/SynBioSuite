@@ -9,19 +9,17 @@ import store from '../../../redux/store'
 import { ObjectTypes, getObjectType } from "../../../objectTypes"
 import { Button, Menu, Modal, TextInput } from '@mantine/core'
 import axios from 'axios'
-import { showErrorNotification } from '../../../modules/util'
+import { readStudy, showErrorNotification } from '../../../modules/util'
 import { showNotification } from '@mantine/notifications'
-import { useLocalStorage } from '@mantine/hooks'
 import { useUnifiedModal } from '../../../redux/hooks/useUnifiedModal'
 
-export default function ExplorerListItem({ fileId, icon }) {
+export default function ExplorerListItem({ fileId, icon, studyDirectoryHandle }) {
 
     const file = useFile(fileId)
 
     const [uploadInfo, setUploadInfo] = useState(null)
     const [linkedCollectionInfo, setLinkedCollectionInfo] = useState(null)
     const [fileInUse, setFileInUse] = useState(null)
-    const [synbioHubRegistries] = useLocalStorage({ key: 'SynbioHub', defaultValue: [] })
 
     const uploadRevision = useSelector(state => state.workingDirectory.uploadRevision ?? 0)
     const { workflows } = useUnifiedModal()
@@ -155,13 +153,11 @@ export default function ExplorerListItem({ fileId, icon }) {
                     : null
                 if (file?.objectType === ObjectTypes.Collections.id && json.file === 'linked_collection' && linkedUpload) {
                     const memberUri = json.collection?.uri
-                    const collectionUri = linkedUpload.collectionUri
-                    if (collectionUri && memberUri) {
+                    const studyUri = linkedUpload.collectionUri
+                    if (memberUri && studyUri) {
                         setLinkedCollectionInfo({
-                            collectionUri,
                             memberUri,
-                            selectedRepo: json.collection?.selectedRepo || linkedUpload.selectedRepo,
-                            expectedEmail: json.collection?.userEmail || linkedUpload.userEmail,
+                            studyUri,
                         })
                     }
                 }
@@ -178,17 +174,20 @@ export default function ExplorerListItem({ fileId, icon }) {
     }, [file?.id, file?.name, uploadRevision]);
 
     const handleDeleteLinkedCollection = async () => {
-        if (!linkedCollectionInfo?.selectedRepo) {
-            showErrorNotification('Delete failed', 'The linked collection does not contain a SynBioHub repository.');
-            return;
-        }
-
         let remoteMembershipRemoved = false
         try {
+            const study = await readStudy(studyDirectoryHandle)
+            const selectedRepo = study.registryURL
+            const studyUri = study.collectionUri || linkedCollectionInfo?.studyUri
+            if (!selectedRepo || !studyUri || !linkedCollectionInfo?.memberUri) {
+                showErrorNotification('Delete failed', 'The study is missing its SynBioHub repository or collection URI.');
+                return
+            }
+
             const loginResult = await new Promise(resolve => {
                 workflows.importToStudy(resolve, {
-                    selectedRepo: linkedCollectionInfo.selectedRepo,
-                    expectedEmail: linkedCollectionInfo.expectedEmail,
+                    selectedRepo,
+                    expectedEmail: study.userEmail,
                 })
             })
             if (!loginResult?.completed || !loginResult.authToken) {
@@ -200,19 +199,15 @@ export default function ExplorerListItem({ fileId, icon }) {
                 return
             }
 
-            const repoInfo = synbioHubRegistries.find(
-                repo => repo.registryURL === linkedCollectionInfo.selectedRepo
-            )
-            const registryAPI = repoInfo?.registryAPI || linkedCollectionInfo.selectedRepo
-            const registryPrefix = repoInfo?.registryPrefix || linkedCollectionInfo.selectedRepo
-            const collectionEndpoint = linkedCollectionInfo.collectionUri.replace(
+            const registryAPI = study.registryAPI || selectedRepo
+            const registryPrefix = study.registryPrefix || selectedRepo
+            const studyEndpoint = studyUri.replace(
                 registryPrefix,
                 registryAPI
             )
-            console.log(collectionEndpoint, linkedCollectionInfo.memberUri)
             const params = new URLSearchParams({ member: linkedCollectionInfo.memberUri })
             await axios.post(
-                `${collectionEndpoint}/removeMembership`,
+                `${studyEndpoint}/removeMembership`,
                 params.toString(),
                 {
                     headers: {
