@@ -74,15 +74,7 @@ const getProfile = async (instance, auth) => {
     }
 };
 
-const SBHInstanceLogin = ({
-    opened = true,
-    onClose,
-    onBack,
-    goBack,
-    setRepoSelection,
-    selectedRepo,
-    preservePrimary = false,
-}) => {
+const SBHInstanceLogin = ({ opened = true, onClose, onBack, goBack, setRepoSelection, selectedRepo, preservePrimary = false, onLoginSuccess }) => {
     const [instanceData, setInstanceData] = useLocalStorage({ key: 'SynbioHub', defaultValue: [] });
     const [registerOpened, setRegisterOpened] = useState(false);
     const dispatch = useDispatch();
@@ -155,7 +147,20 @@ const SBHInstanceLogin = ({
                 color: 'green',
             });
             setSelected(updatedInstance.registryURL);
-            goBack(false);
+            if (typeof onLoginSuccess === 'function') {
+                onLoginSuccess({
+                    selectedRepo: updatedInstance.registryURL,
+                    authToken: updatedInstance.authtoken,
+                    userInfo: {
+                        name: info.name,
+                        username: info.username,
+                        email: info.email,
+                        affiliation: info.affiliation,
+                    },
+                });
+            } else {
+                goBack(false);
+            }
         } catch (error) {
             cleanNotifications();
             if (error.status === 401) {
