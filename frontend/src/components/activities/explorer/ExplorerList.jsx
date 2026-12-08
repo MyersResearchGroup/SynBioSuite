@@ -193,6 +193,7 @@ export default function ExplorerList({workDir, objectTypesToList}) {
         <ExplorerListItem 
             fileId={file.id}
             icon={Icon && <Icon />}
+            studyDirectoryHandle={workDir}
             key={i}
         />
     )
