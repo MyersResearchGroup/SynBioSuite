@@ -19,7 +19,7 @@ export default function DragObject({ icon, type, title, fileId, uploadInfo, ...p
         <Group
             {...props}
             sx={(theme) => ({...groupStyle(theme),
-                color: uploadInfo!=null?theme.colors.green[6]:undefined,
+                color: uploadInfo!=null?theme.colors.green[4]:undefined,
             })}
             draggable
             onDragStart={handleDragStart}
@@ -29,7 +29,7 @@ export default function DragObject({ icon, type, title, fileId, uploadInfo, ...p
                 size="sm"
                 sx={(theme) => ({
                     ...textStyle(theme),
-                    color: uploadInfo!=null?theme.colors.green[6]:undefined,
+                    color: uploadInfo!=null?theme.colors.green[4]:undefined,
                 })}
             >
             {title}
