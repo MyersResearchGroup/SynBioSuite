@@ -108,7 +108,7 @@ export default function ListRegistries({registry, defaultRegistry, onConfirmDele
                     sx={(theme) => ({
                         ...groupStyle(theme),
                         ...(showAuthStatus && {
-                            color: theme.colors[isLoggedIn ? 'green' : 'red'][isSelected ? 8 : 4],
+                            color: theme.colors[isLoggedIn ? 'green' : 'red'][isSelected ? 4 : 8],
                         }),
                     })}
                     onDoubleClick={onDoubleClick}
