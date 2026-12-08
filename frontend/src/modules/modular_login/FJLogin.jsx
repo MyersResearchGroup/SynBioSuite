@@ -66,12 +66,26 @@ const register = async (instance, payload) => {
     }
 };
 
-const FJInstanceLogin = ({ opened, onClose, goBack, setRepoSelection, selectedRepo, selectedFJRepo, onLoginSuccess }) => {
+const FJInstanceLogin = ({
+    opened,
+    onClose,
+    goBack,
+    setRepoSelection,
+    selectedRepo,
+    selectedFJRepo,
+    onLoginSuccess,
+    preservePrimary = false,
+}) => {
     const [instanceData, setInstanceData] = useLocalStorage({ key: "Flapjack", defaultValue: [] });
     const [registerOpened, setRegisterOpened] = useState(false);
     const dispatch = useDispatch();
-    const selected = useSelector(state => state.primaryRepository.fjPrimary);
-    const setSelected = (value) => dispatch(setFJPrimary(typeof value === 'function' ? value(selected) : value));
+    const primaryRepo = useSelector(state => state.primaryRepository.fjPrimary);
+    const selected = primaryRepo;
+    const setSelected = (value) => {
+        if (!preservePrimary) {
+            dispatch(setFJPrimary(typeof value === 'function' ? value(primaryRepo) : value));
+        }
+    };
 
     const repoToUse = selectedRepo || selectedFJRepo || selected;
 
